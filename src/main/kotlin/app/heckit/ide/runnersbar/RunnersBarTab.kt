@@ -19,6 +19,7 @@ import com.intellij.openapi.ui.popup.LightweightWindowEvent
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBLabel
+import com.intellij.util.text.DateFormatUtil
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import java.awt.BorderLayout
@@ -100,14 +101,21 @@ class RunnersBarTab(
             entry.debug -> AllIcons.Actions.StartDebugger
             else -> AllIcons.Actions.Execute
         }
-        main.icon = if (running && dragState != DragState.REMOVE) ExecutionUtil.getLiveIndicator(baseIcon) else baseIcon
+        val last = if (running || settings == null) null else tracker.lastRun(entry.configId)?.takeUnless { it.stopped }
+        main.icon = when {
+            dragState == DragState.REMOVE -> baseIcon
+            running -> ExecutionUtil.getLiveIndicator(baseIcon)
+            last != null -> ResultDotIcon(baseIcon, if (last.failed) FAILED_DOT else SUCCESS_DOT)
+            else -> baseIcon
+        }
         main.text = tabText(name, service.activeGroupName)
         main.foreground = if (settings == null) UIUtil.getContextHelpForeground() else UIUtil.getLabelForeground()
         main.toolTipText = if (ghost) null else when {
             settings == null -> RunnersBarBundle.message("tab.tooltip.missing", name)
             entry.debug -> RunnersBarBundle.message("tab.tooltip.debug", name)
             else -> RunnersBarBundle.message("tab.tooltip.run", name)
-        } + if (running) " " + RunnersBarBundle.message("tab.tooltip.running") else ""
+        } + if (running) " " + RunnersBarBundle.message("tab.tooltip.running") else "" +
+            (last?.let { " · " + lastRunText(it) } ?: "")
         repaint()
     }
 
@@ -303,7 +311,16 @@ class RunnersBarTab(
         }
     }
 
+    private fun lastRunText(run: LastRun): String {
+        val time = DateFormatUtil.formatTime(run.endedAt)
+        val duration = formatDuration(run.durationMs)
+        return if (run.failed) RunnersBarBundle.message("tab.tooltip.lastFailed", run.exitCode, time, duration)
+        else RunnersBarBundle.message("tab.tooltip.lastOk", time, duration)
+    }
+
     private companion object {
+        val SUCCESS_DOT = JBColor(0x3FA34D, 0x57A64A)
+        val FAILED_DOT = JBColor(0xDB3B4B, 0xE55765)
         val RUNNING_BACKGROUND = JBColor(0xE6F4EA, 0x2B3A2F)
         val REMOVE_BACKGROUND = JBColor(0xFADBD8, 0x5E2D2D)
     }
@@ -423,3 +440,27 @@ class HoverLabel(icon: Icon? = null, text: String? = null, tooltip: String? = nu
 /** „Sandbox (Plugin)“ heißt in der Gruppe „Plugin“ nur „Sandbox“ - die Gruppe steht schon im Reiter darüber. */
 internal fun tabText(name: String, group: String): String =
     name.removeSuffix(" ($group)").ifBlank { name }
+
+/** Icon mit kleinem farbigem Punkt unten rechts (Ergebnis des letzten Laufs). */
+private class ResultDotIcon(private val base: Icon, private val color: java.awt.Color) : Icon {
+    override fun getIconWidth() = base.iconWidth
+    override fun getIconHeight() = base.iconHeight
+    override fun paintIcon(c: java.awt.Component?, g: Graphics, x: Int, y: Int) {
+        base.paintIcon(c, g, x, y)
+        val g2 = g.create() as Graphics2D
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            val d = JBUI.scale(5)
+            val ring = JBUI.scale(1)
+            val dx = x + iconWidth - d
+            val dy = y + iconHeight - d
+            // Ring in Hintergrundfarbe trennt den Punkt vom Icon.
+            g2.color = c?.background ?: UIUtil.getPanelBackground()
+            g2.fillOval(dx - ring, dy - ring, d + 2 * ring, d + 2 * ring)
+            g2.color = color
+            g2.fillOval(dx, dy, d, d)
+        } finally {
+            g2.dispose()
+        }
+    }
+}

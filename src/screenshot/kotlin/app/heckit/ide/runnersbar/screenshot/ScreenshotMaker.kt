@@ -59,6 +59,14 @@ object ScreenshotMaker {
         Thread.sleep(6000)
 
         val panel = RunnersBarService.getInstance(project).panel
+        // Ergebnis des letzten Laufs: build endet erfolgreich (grüner Punkt), lint mit Fehler (roter Punkt).
+        edt {
+            val service = RunnersBarService.getInstance(project)
+            listOf("build", "lint").forEach { name ->
+                service.entries.firstOrNull { it.name == name }?.let(service::findSettings)?.let { RunnersBarExecution.execute(it, false) }
+            }
+        }
+        Thread.sleep(6000)
         edt {
             val dev = RunnersBarService.getInstance(project).entries.first { it.name == "dev" }
             RunnersBarService.getInstance(project).findSettings(dev)?.let { RunnersBarExecution.execute(it, false) }

@@ -81,7 +81,8 @@ with your favourite run configurations above the status bar or below the toolbar
   opens and whenever the file changes. The file is the source: command, folder (`cwd`, relative to
   the project), environment and `terminal` follow it; runners removed from the file are deleted.
   Without `terminal`, it is detected from the command as for VS Code tasks. Handy for project
-  templates or an AI agent setting up a project. A run icon in the gutter next to each runner saves the file and runs
+  templates or an AI agent setting up a project. A `.runners-bar` elsewhere (a subfolder, a copied
+  project) is not synced; right-click it | *Import Scripts to Runners Bar...* to pick its runners once. A run icon in the gutter next to each runner saves the file and runs
   it:
 
   ```jsonc
@@ -103,6 +104,13 @@ with your favourite run configurations above the status bar or below the toolbar
   the other groups appears next to the mouse: drop it on a group to move it there, with **⌥** /
   **Ctrl** to copy it (a green + shows on the tab). Press **Escape** while dragging to cancel.
 - **Clicking a tab** starts the configuration right away (run, or debug if switched to debug mode).
+- **Result of the last run**: after a run ends, a small dot on the tab's run icon shows the result:
+  green for exit code 0, red otherwise. The tooltip adds exit code, time and duration (e.g.
+  *Last run: failed (exit 1) at 14:32, took 12 s*). Stopping or restarting a run leaves no dot. The
+  dot stays until the next start and is not kept across IDE restarts.
+- **System notification**: when a run of 30 seconds or more ends while the IDE is in the background,
+  a system notification says whether it finished or failed (needs *Settings | Appearance & Behavior |
+  Notifications | Enable system notifications*, on by default).
 - The **arrow** (or a right click) opens the menu:
   - Debug once / run once without the debugger
   - Debug mode (switch the tab to debug permanently)

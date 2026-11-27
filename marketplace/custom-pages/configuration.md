@@ -29,6 +29,8 @@ JSON with comments in the project root. Each runner becomes a Shell Script run c
 
 The editor shows a run icon in the gutter next to each runner (at `name`, or at `command` without a name). Clicking it saves the file, syncs the bar and runs the runner.
 
+Only the file in the project root is synced. A `.runners-bar` in a subfolder can be imported once: right-click it | *Import Scripts to Runners Bar...*, pick the runners and their group (`cwd` is relative to that file's folder).
+
 The file is authoritative. Changing a runner updates its configuration, and removing a runner deletes it. Runners without a terminal run in the Run window, so Restart and Stop work.
 
 Configurations are named `Name (Group)` (e.g. `Sandbox (Plugin)`), so equal names in several groups stay apart in the IDE's run configurations. Inside its group the tab shows just `Name`; this applies to every tab whose name ends in ` (Group)` of the group shown.

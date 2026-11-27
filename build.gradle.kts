@@ -45,6 +45,8 @@ dependencies {
         // Shell Script: optional, für „bar <Befehl>“ in Run Anything.
         bundledPlugin("com.jetbrains.sh")
         bundledPlugin("com.intellij.modules.json")
+        // Ab 2026.3 liegt DefaultDebugExecutor im Produktmodul intellij.platform.debugger (nicht mehr im Kern-Klassenpfad).
+        bundledModule("intellij.platform.debugger")
     }
 }
 
@@ -56,6 +58,13 @@ intellijPlatform {
             untilBuild = provider { null }
         }
         changeNotes = """
+            <h3>2.5.0</h3>
+            <ul>
+              <li><b>Result of the last run</b>: a small green or red dot on the tab's run icon shows whether the last run succeeded or failed; the tooltip adds exit code, time and duration. Stopping a run leaves no dot.</li>
+              <li><b>System notification</b> when a run of 30 s or more ends while the IDE is in the background.</li>
+              <li><b>Import any <code>.runners-bar</code></b>: right-click a <code>.runners-bar</code> in a subfolder (or another project copied in) and pick its runners, like project scripts.</li>
+              <li>Builds against 2026.3.</li>
+            </ul>
             <h3>2.4.2</h3>
             <ul>
               <li>Fixed: opening a project with a shared group in <code>.idea/runnersBar.xml</code> could freeze the IDE.</li>

@@ -274,13 +274,16 @@ class ImportProjectScriptsAction : DumbAwareAction() {
 private const val TEXT_WIDTH = 90
 
 /**
- * Rechtsklick auf package.json, composer.json, Makefile oder justfile (Projektansicht, Editor, Editor-Reiter):
- * „Scripts in die Runners Bar importieren...“ - derselbe Dialog, nur mit den Scripts dieser Datei.
+ * Rechtsklick auf package.json, composer.json, Makefile, justfile oder eine `.runners-bar` außerhalb des Projektordners
+ * (Projektansicht, Editor, Editor-Reiter): „Scripts in die Runners Bar importieren...“ - derselbe Dialog, nur mit den
+ * Scripts dieser Datei. Die `.runners-bar` im Projektordner gleicht die Leiste ohnehin selbst ab.
  */
 class ImportScriptsFromFileAction : DumbAwareAction() {
     override fun update(e: AnActionEvent) {
         val file = e.getData(com.intellij.openapi.actionSystem.CommonDataKeys.VIRTUAL_FILE)
-        e.presentation.isEnabledAndVisible = e.project != null && file != null && !file.isDirectory && ProjectScripts.isScriptFile(file.name)
+        val project = e.project
+        e.presentation.isEnabledAndVisible = project != null && file != null && !file.isDirectory &&
+            (ProjectScripts.isScriptFile(file.name) || isOtherRunnersBarFile(project, file))
     }
 
     override fun actionPerformed(e: AnActionEvent) {
@@ -288,8 +291,26 @@ class ImportScriptsFromFileAction : DumbAwareAction() {
         val file = e.getData(com.intellij.openapi.actionSystem.CommonDataKeys.VIRTUAL_FILE) ?: return
         com.intellij.openapi.fileEditor.FileDocumentManager.getInstance().getDocument(file)
             ?.let(com.intellij.openapi.fileEditor.FileDocumentManager.getInstance()::saveDocument)
-        val tasks = ProjectScripts.findIn(project.basePath, file.toNioPath())
+        val tasks = if (file.name == RunnersBarFile.FILE_NAME) runnersBarTasks(project, file) else ProjectScripts.findIn(project.basePath, file.toNioPath())
         VsCodeTasksImport.open(project, TaskSource.SCRIPTS, tasks)
+    }
+
+    private fun isOtherRunnersBarFile(project: Project, file: com.intellij.openapi.vfs.VirtualFile): Boolean =
+        file.name == RunnersBarFile.FILE_NAME && file.parent?.path != project.basePath?.replace('\\', '/')
+
+    /** Einmalige Übernahme: eigener Schlüssel, damit der Abgleich der Projekt-`.runners-bar` die Runner nicht wieder löscht. */
+    private fun runnersBarTasks(project: Project, file: com.intellij.openapi.vfs.VirtualFile): List<VsCodeTasks.Task> {
+        val path = file.toNioPath()
+        val folder = project.basePath?.let { java.nio.file.Path.of(it).relativize(path.parent).toString().replace('\\', '/') }.orEmpty()
+        val runners = runCatching {
+            RunnersBarFile.parse(String(file.contentsToByteArray(), file.charset), path.parent)
+        }.getOrElse {
+            Messages.showErrorDialog(project, it.message ?: it.toString(), RunnersBarBundle.message("scripts.runnersBarFile.unreadable"))
+            return emptyList()
+        }
+        return runners.map {
+            it.task.copy(folder = folder, keyPrefix = "scripts:runners-bar:", sourceFile = RunnersBarFile.FILE_NAME)
+        }
     }
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
