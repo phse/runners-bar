@@ -67,6 +67,8 @@ Shared groups reload when the file changes, e.g. after `git pull`. To share a gr
 
 **Run Anything (All Projects)**: prefix, default `bar`.
 
+**Default for new tabs**: *Run in the background*, off by default. Tabs the bar creates from now on (new configuration, Run Anything, `.runners-bar`, imports) start without opening the Run window or the terminal; existing tabs keep their setting. A single tab is switched in its menu: *Run in Background* (the configuration's *Before launch: Activate tool window* option).
+
 ## Imports
 
 - **`.vscode/tasks.json`** (root or a direct subfolder): `shell`, `process`, `npm`, `gulp`, `grunt`, `jake`, `docker-build`, `docker-compose`, plus `${workspaceFolder}`, `${env:…}` and the `osx`/`linux`/`windows` variants. Tasks that need `${file}`, `${input:…}` or only `dependsOn` are skipped. Imports run again idempotently.

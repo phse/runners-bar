@@ -26,6 +26,7 @@ object RunnersBarShell {
             scriptText = command
             workingDirectory?.let { scriptWorkingDirectory = it }
         }
+        RunnersBarExecution.applyDefault(settings)
         runManager.addConfiguration(settings)
         return settings
     }
@@ -51,6 +52,7 @@ object RunnersBarShell {
             scriptWorkingDirectory = task.workingDirectory
             envData = EnvironmentVariablesData.create(task.env, true)
         }
+        if (existing == null) RunnersBarExecution.applyDefault(settings)
         runManager.addConfiguration(settings)
         return settings
     }

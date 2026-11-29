@@ -114,6 +114,9 @@ with your favourite run configurations above the status bar or below the toolbar
 - The **arrow** (or a right click) opens the menu:
   - Debug once / run once without the debugger
   - Debug mode (switch the tab to debug permanently)
+  - Run in Background: starting the tab opens neither the Run window nor the terminal; the
+    output is still there, the tab shows the run and its result. This is the configuration's
+    *Before launch: Activate tool window* option, so it also applies when started from the IDE
   - Restart and Stop (while it is running)
   - Settings… (the configuration's editor)
   - Rename…
@@ -136,7 +139,9 @@ with your favourite run configurations above the status bar or below the toolbar
   in a white pill (default), a filled or outlined play arrow, or a plus (all projects only). The first column holds the
   **defaults for all projects**, the second one the current project's value or *Same as all
   projects*. Below the table, every group of the project has a *Share with the team* checkbox,
-  and *VS Code tasks* switches the import notification on or off.
+  *Default for new tabs* makes tabs the bar creates from now on run in the background (new
+  configuration, Run Anything, `.runners-bar`, imports; existing tabs keep their setting), and
+  *VS Code tasks* switches the import notification on or off.
   The **Runners Bar** submenu of the bar menu changes the current project only; choosing the default
   value there makes the project follow the default again. New tabs are always appended on the right.
 

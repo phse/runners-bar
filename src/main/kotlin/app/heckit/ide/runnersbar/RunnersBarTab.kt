@@ -110,12 +110,16 @@ class RunnersBarTab(
         }
         main.text = tabText(name, service.activeGroupName)
         main.foreground = if (settings == null) UIUtil.getContextHelpForeground() else UIUtil.getLabelForeground()
+        val background = settings != null && RunnersBarExecution.runsInBackground(settings)
         main.toolTipText = if (ghost) null else when {
             settings == null -> RunnersBarBundle.message("tab.tooltip.missing", name)
-            entry.debug -> RunnersBarBundle.message("tab.tooltip.debug", name)
-            else -> RunnersBarBundle.message("tab.tooltip.run", name)
-        } + if (running) " " + RunnersBarBundle.message("tab.tooltip.running") else "" +
-            (last?.let { " · " + lastRunText(it) } ?: "")
+            entry.debug -> RunnersBarBundle.message(if (background) "tab.tooltip.debugBackground" else "tab.tooltip.debug", name)
+            else -> RunnersBarBundle.message(if (background) "tab.tooltip.runBackground" else "tab.tooltip.run", name)
+        } + when {
+            running -> " " + RunnersBarBundle.message("tab.tooltip.running")
+            last != null -> " · " + lastRunText(last)
+            else -> ""
+        }
         repaint()
     }
 
@@ -154,6 +158,21 @@ class RunnersBarTab(
             override fun update(e: AnActionEvent) {
                 super.update(e)
                 e.presentation.isEnabled = entry.debug || canDebug()
+            }
+
+            override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        })
+        // Run-Fenster bzw. Terminal beim Start nicht öffnen; die Einstellung gehört zur Run Configuration.
+        group.add(object : DumbAwareToggleAction(RunnersBarBundle.message("menu.background")) {
+            override fun isSelected(e: AnActionEvent) = service.findSettings(entry)?.let(RunnersBarExecution::runsInBackground) == true
+            override fun setSelected(e: AnActionEvent, state: Boolean) {
+                service.findSettings(entry)?.let { RunnersBarExecution.setRunInBackground(project, it, state) }
+                refresh()
+            }
+
+            override fun update(e: AnActionEvent) {
+                super.update(e)
+                e.presentation.isEnabled = service.findSettings(entry) != null
             }
 
             override fun getActionUpdateThread() = ActionUpdateThread.EDT

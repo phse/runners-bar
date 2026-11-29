@@ -294,6 +294,7 @@ class RunnersBarPanel(private val project: Project, parent: Disposable) : JPanel
     private fun createConfiguration(factory: ConfigurationFactory) {
         val runManager = RunManager.getInstance(project)
         val settings = runManager.createConfiguration(runManager.suggestUniqueName(factory.name, factory.type), factory)
+        RunnersBarExecution.applyDefault(settings)
         if (!RunDialog.editConfiguration(project, settings, RunnersBarBundle.message("dialog.new.title"))) return
         runManager.addConfiguration(settings)
         service.add(settings)

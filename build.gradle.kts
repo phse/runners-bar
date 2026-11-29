@@ -58,6 +58,14 @@ intellijPlatform {
             untilBuild = provider { null }
         }
         changeNotes = """
+            <h3>2.6.0</h3>
+            <ul>
+              <li><b>Run in the background</b>: a new switch in the tab menu starts the tab without opening the Run window or the
+                  terminal. The output is still there, and the tab shows the run and its result. It is the configuration's
+                  <i>Before launch: Activate tool window</i> option, so it also applies when you start it from the IDE.</li>
+              <li><b>Default for new tabs</b> in the settings: tabs the bar creates from now on (new configuration, Run Anything,
+                  <code>.runners-bar</code>, imports) run in the background. Existing tabs keep their setting.</li>
+            </ul>
             <h3>2.5.0</h3>
             <ul>
               <li><b>Result of the last run</b>: a small green or red dot on the tab's run icon shows whether the last run succeeded or failed; the tooltip adds exit code, time and duration. Stopping a run leaves no dot.</li>

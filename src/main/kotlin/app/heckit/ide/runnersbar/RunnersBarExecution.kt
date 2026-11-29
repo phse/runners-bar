@@ -3,6 +3,7 @@ package app.heckit.ide.runnersbar
 import com.intellij.execution.ExecutionListener
 import com.intellij.execution.ExecutionManager
 import com.intellij.execution.ProgramRunnerUtil
+import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.executors.DefaultDebugExecutor
 import com.intellij.execution.executors.DefaultRunExecutor
@@ -27,6 +28,36 @@ object RunnersBarExecution {
 
     fun canDebug(settings: RunnerAndConfigurationSettings): Boolean =
         ProgramRunner.getRunner(DefaultDebugExecutor.EXECUTOR_ID, settings.configuration) != null
+
+    /**
+     * Startet im Hintergrund: die IDE öffnet beim Start weder das Run-Fenster noch das Terminal, die Ausgabe landet trotzdem
+     * dort. Das ist „Before launch: Activate tool window“ der Run Configuration (und „Focus tool window“, das ebenfalls öffnet),
+     * gilt also auch beim Start über die IDE.
+     */
+    fun runsInBackground(settings: RunnerAndConfigurationSettings): Boolean =
+        !settings.isActivateToolWindowBeforeRun && !settings.isFocusToolWindowBeforeRun
+
+    /** Schaltet [runsInBackground] um; addConfiguration lässt die IDE die Änderung speichern. */
+    fun setRunInBackground(project: Project, settings: RunnerAndConfigurationSettings, background: Boolean) {
+        applyBackground(settings, background)
+        RunManager.getInstance(project).addConfiguration(settings)
+    }
+
+    /** Für Konfigurationen, die die Leiste neu anlegt: Vorgabe aus den Einstellungen, vor addConfiguration aufrufen. */
+    fun applyDefault(settings: RunnerAndConfigurationSettings) {
+        if (RunnersBarSettings.getInstance().runInBackground) applyBackground(settings, true)
+    }
+
+    /** Übernimmt [runsInBackground] von [from], z. B. beim Duplizieren oder Umwandeln. */
+    fun copyBackground(from: RunnerAndConfigurationSettings, to: RunnerAndConfigurationSettings) {
+        to.isActivateToolWindowBeforeRun = from.isActivateToolWindowBeforeRun
+        to.isFocusToolWindowBeforeRun = from.isFocusToolWindowBeforeRun
+    }
+
+    private fun applyBackground(settings: RunnerAndConfigurationSettings, background: Boolean) {
+        settings.isActivateToolWindowBeforeRun = !background
+        if (background) settings.isFocusToolWindowBeforeRun = false
+    }
 }
 
 /** Ergebnis des letzten beendeten Laufs einer Konfiguration. */

@@ -51,6 +51,9 @@ class RunnersBarSettingsState {
      */
     var offerProjectScripts: Boolean = false
 
+    /** Neue Tabs starten im Hintergrund, ohne Run-Fenster bzw. Terminal zu öffnen (siehe [RunnersBarExecution.runsInBackground]). */
+    var runInBackground: Boolean = false
+
     companion object {
         const val DEFAULT_RUN_ANYTHING_PREFIX = "bar"
     }
@@ -144,6 +147,13 @@ class RunnersBarSettings : PersistentStateComponent<RunnersBarSettingsState> {
             state.offerProjectScripts = value
         }
 
+    /** Gilt für alle Projekte, aber nur für Tabs, die die Leiste ab jetzt anlegt; bestehende behalten ihre Einstellung. */
+    var runInBackground: Boolean
+        get() = state.runInBackground
+        set(value) {
+            state.runInBackground = value
+        }
+
     companion object {
         fun getInstance(): RunnersBarSettings =
             ApplicationManager.getApplication().getService(RunnersBarSettings::class.java)
@@ -152,7 +162,7 @@ class RunnersBarSettings : PersistentStateComponent<RunnersBarSettingsState> {
 
 /**
  * Settings | Appearance & Behavior | Runners Bar: eine Tabelle mit den Vorgaben für alle Projekte und daneben den
- * Abweichungen des aktuellen Projekts, darunter die Gruppen des Projekts (Teilen) und Run Anything.
+ * Abweichungen des aktuellen Projekts, darunter die Gruppen des Projekts (Teilen), die Vorgabe für neue Tabs und Run Anything.
  * Im Default-Projekt (Einstellungen ohne offenes Projekt) nur die Vorgaben.
  */
 class RunnersBarConfigurable(private val project: Project) : BoundConfigurable(RunnersBarBundle.message("settings.displayName")) {
@@ -196,6 +206,13 @@ class RunnersBarConfigurable(private val project: Project) : BoundConfigurable(R
                 )
             }
             if (service != null) groupsGroup(service)
+            group(RunnersBarBundle.message("settings.newTabs")) {
+                row {
+                    checkBox(RunnersBarBundle.message("settings.newTabs.background"))
+                        .bindSelected(settings::runInBackground)
+                        .comment(RunnersBarBundle.message("settings.newTabs.background.comment"))
+                }
+            }
             if (RunnersBarShell.isAvailable) {
                 group(RunnersBarBundle.message("settings.vscode")) {
                     row {

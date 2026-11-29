@@ -96,6 +96,7 @@ class RunnersBarService(private val project: Project) : PersistentStateComponent
             unsavedRuns.remove(settings)
             settings.name = name
             settings.isTemporary = false
+            RunnersBarExecution.applyDefault(settings)
             RunManager.getInstance(project).addConfiguration(settings)
         }
         if (group == null || group == activeGroupName) {
@@ -390,9 +391,10 @@ class RunnersBarService(private val project: Project) : PersistentStateComponent
         fireChanged()
     }
 
-    /** Ersetzt [old] durch [new] (Name bleibt, Platz in der Leiste auch) und entfernt die alte Konfiguration. */
+    /** Ersetzt [old] durch [new] (Name, Platz in der Leiste und Start im Hintergrund bleiben) und entfernt die alte Konfiguration. */
     fun replace(entry: RunnersBarEntry, old: RunnerAndConfigurationSettings, new: RunnerAndConfigurationSettings) {
         val runManager = RunManager.getInstance(project)
+        RunnersBarExecution.copyBackground(old, new)
         if (new.isTemporary) runManager.makeStable(new)
         if (runManager.allSettings.none { it === new }) {
             new.isTemporary = false
@@ -430,11 +432,15 @@ class RunnersBarService(private val project: Project) : PersistentStateComponent
         fireUpdated(entry)
     }
 
-    /** Kopiert [settings], öffnet den Editor der Kopie und reiht sie nach „OK“ direkt hinter [original] ein (mit dessen Debug-Modus). */
+    /**
+     * Kopiert [settings], öffnet den Editor der Kopie und reiht sie nach „OK“ direkt hinter [original] ein (mit dessen Debug-Modus
+     * und Start im Hintergrund).
+     */
     fun duplicate(original: RunnersBarEntry, settings: RunnerAndConfigurationSettings, title: String) {
         val runManager = RunManager.getInstance(project)
         val copy = runManager.createConfiguration(settings.configuration.clone(), settings.factory)
         copy.name = runManager.suggestUniqueName(settings.name, settings.type)
+        RunnersBarExecution.copyBackground(settings, copy)
         if (!RunDialog.editConfiguration(project, copy, title)) return
         runManager.addConfiguration(copy)
         add(copy)
