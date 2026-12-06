@@ -177,6 +177,9 @@ class RunnersBarTab(
 
             override fun getActionUpdateThread() = ActionUpdateThread.EDT
         })
+        // Gerade bei Läufen im Hintergrund: Run-Fenster bzw. Terminal mit dem Reiter dieses Laufs öffnen.
+        val output = service.findSettings(entry)?.let { RunnersBarOutput.find(project, it, tracker) }
+        group.add(popupAction(RunnersBarBundle.message("menu.showOutput"), AllIcons.Debugger.Console, output != null) { output?.invoke() })
         if (tracker.isRunning(entry.configId)) {
             group.add(popupAction(RunnersBarBundle.message("menu.restart"), AllIcons.Actions.Restart) { tracker.restart(entry.configId) })
             group.add(popupAction(RunnersBarBundle.message("menu.stop"), AllIcons.Actions.Suspend) { tracker.stop(entry.configId) })

@@ -21,32 +21,28 @@ import kotlin.io.path.readText
 /**
  * `.runners-bar` im Projektordner (JSON, Kommentare erlaubt): Gruppen mit Befehlen, die automatisch als Shell-Konfigurationen
  * in der Leiste landen - z. B. von einem KI-Agenten beim Anlegen eines Projekts geschrieben. Die Datei ist die Quelle:
- * Befehl, Ordner, Umgebung und Terminal werden bei jeder Änderung nachgezogen, entfernte Runner verschwinden wieder.
+ * Befehl, Ordner, Umgebung, Terminal und Hintergrund werden bei jeder Änderung nachgezogen, entfernte Runner verschwinden
+ * wieder. Das Format beschreibt `schemas/runners-bar.schema.json` (Vervollständigung im Editor, siehe [RunnersBarFileSchema]).
  *
  * ```
  * { "groups": [ { "name": "Plugin", "runners": [
- *     { "name": "Sandbox", "command": "./gradlew runIde", "terminal": false, "cwd": ".", "env": { "A": "1" } } ] } ] }
+ *     { "name": "Sandbox", "command": "./gradlew runIde", "terminal": false, "background": true, "cwd": ".", "env": { "A": "1" } } ] } ] }
  * ```
  */
 object RunnersBarFile {
     const val FILE_NAME = ".runners-bar"
     private const val KEY_PREFIX = "runners-bar:"
 
-    /** Ein Runner aus der Datei; [terminal] null = wie bei VS-Code-Tasks am Befehl erkannt. */
-    data class Runner(val task: VsCodeTasks.Task, val terminal: Boolean?) {
-        val inTerminal: Boolean get() = terminal ?: task.needsTerminal
-    }
-
     fun path(basePath: String?): Path? = basePath?.let { Path.of(it, FILE_NAME) }
 
-    fun read(basePath: String?): List<Runner>? {
+    fun read(basePath: String?): List<VsCodeTasks.Task>? {
         val file = path(basePath)?.takeIf { it.isRegularFile() } ?: return null
         return runCatching { parse(file.readText(), file.parent) }
             .onFailure { logger<RunnersBarFile>().warn("Runners Bar: cannot read $file", it) }
             .getOrNull()
     }
 
-    fun parse(text: String, base: Path): List<Runner> {
+    fun parse(text: String, base: Path): List<VsCodeTasks.Task> {
         val root = JsonParser.parseString(VsCodeTasks.stripJsonc(text)).asJsonObject
         return root.getAsJsonArray("groups")?.filterIsInstance<JsonObject>().orEmpty().flatMap { group ->
             val groupName = group.string("name")?.takeIf { it.isNotBlank() } ?: RunnersBarGroup.DEFAULT_GROUP
@@ -56,51 +52,53 @@ object RunnersBarFile {
                 val cwd = runner.string("cwd")?.let { base.resolve(it).normalize() } ?: base
                 val env = runner.getAsJsonObject("env")?.entrySet().orEmpty()
                     .filter { it.value.isJsonPrimitive }.associate { it.key to it.value.asString }
-                val terminal = runner.get("terminal")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
-                Runner(
-                    VsCodeTasks.Task(
-                        folder = groupName, label = name, command = command, workingDirectory = cwd.toString(), env = env,
-                        group = groupName, keyPrefix = KEY_PREFIX,
-                    ),
-                    terminal,
+                VsCodeTasks.Task(
+                    folder = groupName, label = name, command = command, workingDirectory = cwd.toString(), env = env,
+                    group = groupName, keyPrefix = KEY_PREFIX,
+                    terminal = runner.boolean("terminal"), background = runner.boolean("background"),
                 )
             }
         }
     }
 
     /** Bringt die Leiste auf den Stand der Datei. Neue Runner kommen in ihre Gruppe, entfernte werden gelöscht. */
-    fun sync(project: Project, runners: List<Runner>) {
+    fun sync(project: Project, runners: List<VsCodeTasks.Task>) {
         if (project.isDisposed || !RunnersBarShell.isAvailable) return
         val service = RunnersBarService.getInstance(project)
         // Gleiche Namen in zwei Gruppen: nur der erste zählt.
-        val unique = runners.distinctBy { it.task.key }
+        val unique = runners.distinctBy { it.key }
         for (runner in unique) {
             // In der IDE immer „Name (Gruppe)“, damit gleiche Namen aus mehreren Gruppen eindeutig sind; die Leiste zeigt
             // innerhalb der Gruppe nur „Name“ (siehe [tabText]).
-            val fullName = qualifiedName(runner.task.label, runner.task.group!!)
-            var existing = service.importedSettings(runner.task.key)
+            val fullName = qualifiedName(runner.label, runner.group!!)
+            var existing = service.importedSettings(runner.key)
             // Eine gleichnamige Shell-Konfiguration (z. B. von Hand angelegt) übernehmen statt eine Doppelung daneben anzulegen;
             // eine früher so angelegte Doppelung wird dabei wieder gelöscht.
-            val sameName = if (existing == null) adoptable(project, fullName) ?: adoptable(project, runner.task.label) else adoptable(project, fullName)
+            val sameName = if (existing == null) adoptable(project, fullName) ?: adoptable(project, runner.label) else adoptable(project, fullName)
             if (sameName != null && sameName != existing) {
                 existing?.let(service::delete)
-                service.markImported(runner.task.key, sameName)
-                service.addToGroup(runner.task.group!!, sameName)
+                service.markImported(runner.key, sameName)
+                service.addToGroup(runner.group, sameName)
                 existing = sameName
             }
             if (existing == null) {
-                val settings = RunnersBarShell.createOrUpdate(project, runner.task, fullName, null, runner.inTerminal)
-                service.markImported(runner.task.key, settings)
-                service.addToGroup(runner.task.group!!, settings)
+                val settings = RunnersBarShell.createOrUpdate(project, runner, fullName, null, runner.inTerminal)
+                service.markImported(runner.key, settings)
+                service.addToGroup(runner.group, settings)
             } else {
-                if (RunnersBarShell.differs(existing, runner.task)) RunnersBarShell.createOrUpdate(project, runner.task, existing.name, existing)
+                if (RunnersBarShell.differs(existing, runner)) RunnersBarShell.createOrUpdate(project, runner, existing.name, existing)
                 if (RunnersBarShell.executesInTerminal(existing) != runner.inTerminal) {
                     RunnersBarShell.setExecuteInTerminal(project, existing, runner.inTerminal)
+                }
+                // Ohne "background" bleibt die Einstellung des Tabs (Menü), mit dem Schlüssel gilt die Datei.
+                val background = runner.background
+                if (background != null && RunnersBarExecution.runsInBackground(existing) != background) {
+                    RunnersBarExecution.setRunInBackground(project, existing, background)
                 }
                 service.rename(existing, fullName)
             }
         }
-        val keys = unique.mapTo(HashSet()) { it.task.key }
+        val keys = unique.mapTo(HashSet()) { it.key }
         service.importedKeys(KEY_PREFIX).filter { it !in keys }.forEach { key ->
             service.importedSettings(key)?.let(service::delete)
             service.forgetImported(key)
@@ -146,3 +144,5 @@ class RunnersBarFileStartup : ProjectActivity {
 }
 
 private fun JsonObject.string(name: String): String? = get(name)?.takeIf { it.isJsonPrimitive }?.asString
+
+private fun JsonObject.boolean(name: String): Boolean? = get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean

@@ -9,7 +9,7 @@ JSON with comments in the project root. Each runner becomes a Shell Script run c
       "name": "Dev",
       "runners": [
         { "name": "Start", "command": "npm run dev" },
-        { "name": "Tests", "command": "npm test", "terminal": false },
+        { "name": "Tests", "command": "npm test", "terminal": false, "background": true },
         { "name": "API", "command": "php artisan serve", "cwd": "backend",
           "env": { "APP_ENV": "local" } }
       ]
@@ -26,6 +26,9 @@ JSON with comments in the project root. Each runner becomes a Shell Script run c
 | `runners[].cwd` | path relative to the project root | project root |
 | `runners[].env` | object of strings | – |
 | `runners[].terminal` | boolean: terminal or Run window | detected from the command (`ssh`, DB clients, `read`, `-it` → terminal) |
+| `runners[].background` | boolean: start without opening the Run window or the terminal | the tab's own setting; new tabs get *Default for new tabs* |
+
+The editor knows these keys (JSON schema): completion, a description on hover and a warning for unknown keys and wrong types.
 
 The editor shows a run icon in the gutter next to each runner (at `name`, or at `command` without a name). Clicking it saves the file, syncs the bar and runs the runner.
 
@@ -67,7 +70,7 @@ Shared groups reload when the file changes, e.g. after `git pull`. To share a gr
 
 **Run Anything (All Projects)**: prefix, default `bar`.
 
-**Default for new tabs**: *Run in the background*, off by default. Tabs the bar creates from now on (new configuration, Run Anything, `.runners-bar`, imports) start without opening the Run window or the terminal; existing tabs keep their setting. A single tab is switched in its menu: *Run in Background* (the configuration's *Before launch: Activate tool window* option).
+**Default for new tabs**: *Run in the background*, off by default. Tabs the bar creates from now on (new configuration, Run Anything, `.runners-bar`, imports) start without opening the Run window or the terminal; existing tabs keep their setting. A single tab is switched in its menu: *Run in Background* (the configuration's *Before launch: Activate tool window* option), or with `"background"` in `.runners-bar`. *Show Output* in the tab menu brings the run's tab to the front.
 
 ## Imports
 

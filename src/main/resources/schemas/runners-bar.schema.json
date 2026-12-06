@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Runners Bar project file",
+  "description": "Groups and commands for the Runners Bar. Each runner becomes a Shell Script run configuration in its group. The file in the project root is synced on project open and on every change.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "groups": {
+      "description": "Groups of the bar with their runners.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/group"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "group": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Name of the group in the group switcher. Without a name the runners go to the group \"Default\".",
+          "type": "string"
+        },
+        "runners": {
+          "description": "Commands of this group; each becomes a tab.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/runner"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "runner": {
+      "type": "object",
+      "required": [
+        "command"
+      ],
+      "properties": {
+        "name": {
+          "description": "Tab name. The run configuration is named \"Name (Group)\". Default: the command.",
+          "type": "string"
+        },
+        "command": {
+          "description": "Shell command, e.g. \"npm run dev\" or \"./gradlew runIde\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "cwd": {
+          "description": "Working directory relative to the folder of this file. Default: that folder.",
+          "type": "string"
+        },
+        "env": {
+          "description": "Environment variables for the command.",
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          }
+        },
+        "terminal": {
+          "description": "true: runs in the terminal (for input, ssh, database clients). false: runs in the Run window, where Restart and Stop work. Default: detected from the command.",
+          "type": "boolean"
+        },
+        "background": {
+          "description": "true: starting the tab opens neither the Run window nor the terminal; the output is still there (tab menu: Show Output). Without this key the tab keeps its own setting (tab menu: Run in Background); new tabs get the default from the settings.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

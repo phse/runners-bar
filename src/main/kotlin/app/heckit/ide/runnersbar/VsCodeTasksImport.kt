@@ -100,7 +100,7 @@ object VsCodeTasksImport {
     }
 
     /** Konfiguration für [task]; eine schon übernommene wird wiederverwendet. */
-    fun importOne(project: Project, task: VsCodeTasks.Task, inTerminal: Boolean = task.needsTerminal): RunnerAndConfigurationSettings {
+    fun importOne(project: Project, task: VsCodeTasks.Task, inTerminal: Boolean = task.inTerminal): RunnerAndConfigurationSettings {
         val service = RunnersBarService.getInstance(project)
         service.importedSettings(task.key)?.let { return it }
         // Gleiche Labels in mehreren Ordnern (z. B. „ddev start“): die Gruppe anhängen.
@@ -144,8 +144,8 @@ private class VsCodeTasksDialog(
         (groupCombos[task]?.editor?.item as? String ?: groupCombos[task]?.selectedItem as? String)?.trim()?.ifEmpty { null }
             ?: VsCodeTasksImport.groupName(project, task)
 
-    /** „Terminal“ je Task; vorbelegt mit [VsCodeTasks.Task.needsTerminal]. */
-    fun inTerminal(task: VsCodeTasks.Task): Boolean = terminalBoxes[task]?.isSelected ?: task.needsTerminal
+    /** „Terminal“ je Task; vorbelegt mit [VsCodeTasks.Task.inTerminal]. */
+    fun inTerminal(task: VsCodeTasks.Task): Boolean = terminalBoxes[task]?.isSelected ?: task.inTerminal
 
     init {
         title = source.message("title")
@@ -176,7 +176,7 @@ private class VsCodeTasksDialog(
                             box.applyToComponent { isSelected = task.preselected }.comment((task.description ?: task.command).let { if (it.length > 90) it.take(87) + "..." else it })
                             boxes[task] = box.component
                             terminalBoxes[task] = checkBox(RunnersBarBundle.message("vscode.terminal"))
-                                .applyToComponent { isSelected = task.needsTerminal }
+                                .applyToComponent { isSelected = task.inTerminal }
                                 .align(AlignX.RIGHT)
                                 .component
                         }
@@ -308,9 +308,7 @@ class ImportScriptsFromFileAction : DumbAwareAction() {
             Messages.showErrorDialog(project, it.message ?: it.toString(), RunnersBarBundle.message("scripts.runnersBarFile.unreadable"))
             return emptyList()
         }
-        return runners.map {
-            it.task.copy(folder = folder, keyPrefix = "scripts:runners-bar:", sourceFile = RunnersBarFile.FILE_NAME)
-        }
+        return runners.map { it.copy(folder = folder, keyPrefix = "scripts:runners-bar:", sourceFile = RunnersBarFile.FILE_NAME) }
     }
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT

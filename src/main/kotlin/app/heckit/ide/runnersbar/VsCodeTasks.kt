@@ -52,12 +52,19 @@ object VsCodeTasks {
         val preselected: Boolean = true,
         /** Datei, aus der der Task stammt (package.json, Makefile …), als Überschrift im Dialog; null = nur der Ordner. */
         val sourceFile: String? = null,
+        /** Terminal oder Run-Fenster, wie in `.runners-bar` festgelegt; null = am Befehl erkannt ([needsTerminal]). */
+        val terminal: Boolean? = null,
+        /** Im Hintergrund starten, wie in `.runners-bar` festgelegt; null = Vorgabe aus den Einstellungen. */
+        val background: Boolean? = null,
     ) {
         /** Wiedererkennung über erneute Importe hinweg. */
         val key: String get() = "$keyPrefix$folder/$label"
 
         /** Braucht ein echtes Terminal (Shells, Tunnel, Rückfragen); sonst läuft er im Run-Fenster, wo Neu starten geht. */
         val needsTerminal: Boolean get() = INTERACTIVE.containsMatchIn(command)
+
+        /** Läuft im Terminal: festgelegt per [terminal], sonst [needsTerminal]. */
+        val inTerminal: Boolean get() = terminal ?: needsTerminal
     }
 
     fun hasTasks(basePath: String?): Boolean = taskFiles(basePath).isNotEmpty()

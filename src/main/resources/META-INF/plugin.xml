@@ -13,13 +13,13 @@
 <h3>Features</h3>
 <ul>
   <li><b>One-click start</b>: every tab runs its configuration directly, or debugs it if you switched the tab to debug mode.</li>
-  <li><b>Arrow menu per tab</b>: debug once (or run once without the debugger), toggle debug mode, run it in the background (no Run window popping up), restart or stop a running one, open the configuration's settings, move or remove the tab.</li>
+  <li><b>Arrow menu per tab</b>: debug once (or run once without the debugger), toggle debug mode, run it in the background (no Run window popping up), show its output, restart or stop a running one, open the configuration's settings, move or remove the tab.</li>
   <li><b>Groups</b>: keep different sets of tabs, e.g. <i>Frontend</i>, <i>Backend</i> or <i>Deploy</i>, and switch between them. A configuration can be part of several groups.</li>
   <li><b>Team groups</b>: share a group with your team. It is stored in <code>.idea/runnersBar.xml</code>; commit it and everyone gets the same tabs, e.g. <i>Start dev</i>, <i>Tests</i>, <i>Deploy staging</i>.</li>
   <li><b>Drag and drop</b>: reorder tabs by dragging them like editor tabs; drag a tab out of the bar and drop it to remove it, or wait a moment and drop it on another group to move it there (hold Option/Ctrl to copy); press Escape to cancel.</li>
   <li><b>Move or copy to another group</b> from the tab menu, with <i>Undo</i> in the confirmation.</li>
   <li><b>VS Code tasks</b>: import the tasks from <code>.vscode/tasks.json</code> (also from subfolders) as run configurations, one group per folder. Pick the tasks you want; shell, npm, gulp, grunt, jake, docker-build and docker-compose tasks are supported.</li>
-  <li><b>Project file <code>.runners-bar</code></b>: describe groups and commands in a small JSON file in the project root, like <code>.editorconfig</code>. The bar picks it up when the project opens and whenever the file changes; handy for templates, the team or an AI agent setting up a project. Run icons in the gutter start a runner straight from the file. A <code>.runners-bar</code> in a subfolder can be imported by right-clicking it.</li>
+  <li><b>Project file <code>.runners-bar</code></b>: describe groups and commands in a small JSON file in the project root, like <code>.editorconfig</code>. The bar picks it up when the project opens and whenever the file changes; handy for templates, the team or an AI agent setting up a project. The editor completes and checks its keys, and run icons in the gutter start a runner straight from the file. A <code>.runners-bar</code> in a subfolder can be imported by right-clicking it.</li>
   <li><b>DDEV</b>: in a DDEV project, import <code>ddev start</code>, <code>ddev ssh</code>, <code>ddev logs -f</code> and friends plus the project's own commands from <code>.ddev/commands</code> into a <i>DDEV</i> group, or add single commands via <i>New Run Configuration | DDEV</i>.</li>
   <li><b>Project scripts</b>: import scripts from <code>package.json</code> (npm, pnpm, yarn, bun) and <code>composer.json</code>, Makefile targets and justfile recipes, from the bar menu or by right-clicking the file. Pick the group for them, like a changelist.</li>
   <li><b>New configurations</b>: create a run configuration from the bar menu, it lands in the bar right away.</li>
@@ -69,6 +69,11 @@
         <!-- Ohne installiertes Plugin schlägt die IDE es beim Öffnen einer .runners-bar vor. -->
         <fileType name="JSON" fileNames=".runners-bar"/>
         <json.jsonStandardComplianceProvider implementation="app.heckit.ide.runnersbar.RunnersBarFileComments"/>
+    </extensions>
+
+    <!-- Vervollständigung und Prüfung der Schlüssel in .runners-bar. -->
+    <extensions defaultExtensionNs="JavaScript">
+        <JsonSchema.ProviderFactory implementation="app.heckit.ide.runnersbar.RunnersBarFileSchema"/>
     </extensions>
 
     <actions>

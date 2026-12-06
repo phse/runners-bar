@@ -1,6 +1,7 @@
 package app.heckit.ide.runnersbar
 
 import com.intellij.execution.ExecutionListener
+import com.intellij.execution.Executor
 import com.intellij.execution.ExecutionManager
 import com.intellij.execution.ProgramRunnerUtil
 import com.intellij.execution.RunManager
@@ -12,9 +13,12 @@ import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.runners.ExecutionUtil
 import com.intellij.execution.runners.ProgramRunner
+import com.intellij.execution.ui.RunContentDescriptor
+import com.intellij.execution.ui.RunContentManager
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ToolWindowManager
 
 object RunnersBarExecution {
     fun execute(settings: RunnerAndConfigurationSettings, debug: Boolean) {
@@ -43,9 +47,15 @@ object RunnersBarExecution {
         RunManager.getInstance(project).addConfiguration(settings)
     }
 
-    /** Für Konfigurationen, die die Leiste neu anlegt: Vorgabe aus den Einstellungen, vor addConfiguration aufrufen. */
-    fun applyDefault(settings: RunnerAndConfigurationSettings) {
-        if (RunnersBarSettings.getInstance().runInBackground) applyBackground(settings, true)
+    /**
+     * Für Konfigurationen, die die Leiste neu anlegt, vor addConfiguration aufrufen: [background] (aus `.runners-bar`),
+     * sonst die Vorgabe aus den Einstellungen.
+     */
+    fun applyDefault(settings: RunnerAndConfigurationSettings, background: Boolean? = null) {
+        when {
+            background != null -> applyBackground(settings, background)
+            RunnersBarSettings.getInstance().runInBackground -> applyBackground(settings, true)
+        }
     }
 
     /** Übernimmt [runsInBackground] von [from], z. B. beim Duplizieren oder Umwandeln. */
@@ -67,7 +77,7 @@ data class LastRun(val exitCode: Int, val endedAt: Long, val durationMs: Long, v
 
 /** Merkt sich, welche Konfigurationen gerade laufen und wie ihr letzter Lauf endete. Alle Zugriffe auf dem EDT. */
 class RunningTracker(
-    project: Project,
+    private val project: Project,
     parent: Disposable,
     private val onChange: () -> Unit,
 ) {
@@ -77,6 +87,8 @@ class RunningTracker(
     /** Prozesse, deren Ende angefordert wurde (Stop, Neu starten), solange sie noch liefen. */
     private val stopRequested = mutableSetOf<ProcessHandler>()
     private val lastRuns = mutableMapOf<String, LastRun>()
+    /** Executor und Prozess des letzten Starts je Konfiguration, um seinen Reiter im Run- bzw. Debug-Fenster wiederzufinden. */
+    private val lastProcesses = mutableMapOf<String, Pair<Executor, ProcessHandler>>()
 
     init {
         project.messageBus.connect(parent).subscribe(ExecutionManager.EXECUTION_TOPIC, object : ExecutionListener {
@@ -87,6 +99,7 @@ class RunningTracker(
                     running.getOrPut(id) { mutableMapOf() }[handler] = env
                     startedAt[handler] = now
                     lastRuns.remove(id)
+                    lastProcesses[id] = env.executor to handler
                 }
             }
 
@@ -130,6 +143,15 @@ class RunningTracker(
 
     fun lastRun(configId: String): LastRun? = lastRuns[configId]
 
+    /**
+     * Reiter des letzten Laufs im Run- bzw. Debug-Fenster (auch nach dem Ende), mit seinem Executor; null, wenn die
+     * Konfiguration seit dem IDE-Start nicht dort lief oder der Reiter geschlossen ist.
+     */
+    fun output(configId: String): Pair<Executor, RunContentDescriptor>? {
+        val (executor, handler) = lastProcesses[configId] ?: return null
+        return RunContentManager.getInstance(project).findContentDescriptor(executor, handler)?.let { executor to it }
+    }
+
     fun isRunning(configId: String): Boolean =
         running[configId]?.keys?.any { !it.isProcessTerminated && !it.isProcessTerminating } == true
 
@@ -145,5 +167,34 @@ class RunningTracker(
     private companion object {
         /** SIGINT/SIGKILL/SIGTERM: Abbruch bei Prozessen, deren Lebendigkeit wir nicht prüfen können. */
         val KILLED_EXIT_CODES = setOf(130, 137, 143)
+    }
+}
+
+/** „Ausgabe anzeigen“: Reiter des letzten Laufs im Run- bzw. Debug-Fenster, bei Shell-Script im Terminal im Terminal. */
+object RunnersBarOutput {
+    /** ID des Terminal-Fensters (`TerminalToolWindowFactory.TOOL_WINDOW_ID`; das Terminal-Plugin ist keine Abhängigkeit). */
+    private const val TERMINAL_TOOL_WINDOW = "Terminal"
+
+    /**
+     * Holt den Reiter nach vorn und zeigt sein Fenster, ohne den Fokus zu holen. Null, wenn es keinen gibt: seit dem
+     * IDE-Start nicht gelaufen oder Reiter geschlossen.
+     */
+    fun find(project: Project, settings: RunnerAndConfigurationSettings, tracker: RunningTracker): (() -> Unit)? {
+        val runContent = tracker.output(settings.uniqueID)?.let { (executor, descriptor) ->
+            { RunContentManager.getInstance(project).toFrontRunContent(executor, descriptor) }
+        }
+        // Gerade aufs Terminal umgestellt: ein älterer Lauf im Run-Fenster ist nur der Ersatz.
+        if (RunnersBarShell.executesInTerminal(settings) != true) return runContent
+        return terminalTab(project, settings.name) ?: runContent
+    }
+
+    /** Shell-Script im Terminal hat keinen Prozess in der IDE; der Reiter trägt den Namen der Konfiguration. */
+    private fun terminalTab(project: Project, name: String): (() -> Unit)? {
+        val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(TERMINAL_TOOL_WINDOW) ?: return null
+        val content = toolWindow.contentManager.contents.lastOrNull { it.displayName == name } ?: return null
+        return {
+            toolWindow.contentManager.setSelectedContent(content)
+            toolWindow.show()
+        }
     }
 }

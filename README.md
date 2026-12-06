@@ -79,9 +79,11 @@ with your favourite run configurations above the status bar or below the toolbar
 - **Project file `.runners-bar`**: a small JSON file (comments allowed) in the project root, like
   `.editorconfig`. Its runners become shell run configurations in their groups when the project
   opens and whenever the file changes. The file is the source: command, folder (`cwd`, relative to
-  the project), environment and `terminal` follow it; runners removed from the file are deleted.
-  Without `terminal`, it is detected from the command as for VS Code tasks. Handy for project
-  templates or an AI agent setting up a project. A `.runners-bar` elsewhere (a subfolder, a copied
+  the project), environment, `terminal` and `background` follow it; runners removed from the file
+  are deleted. Without `terminal`, it is detected from the command as for VS Code tasks. Without
+  `background`, the tab keeps its own *Run in Background* setting (new tabs get the default from the
+  settings). The editor completes the keys, describes them on hover and warns about typos and wrong
+  types (JSON schema). Handy for project templates or an AI agent setting up a project. A `.runners-bar` elsewhere (a subfolder, a copied
   project) is not synced; right-click it | *Import Scripts to Runners Bar...* to pick its runners once. A run icon in the gutter next to each runner saves the file and runs
   it:
 
@@ -91,7 +93,7 @@ with your favourite run configurations above the status bar or below the toolbar
       {
         "name": "Plugin",
         "runners": [
-          { "name": "Sandbox", "command": "./gradlew runIde", "terminal": false },
+          { "name": "Sandbox", "command": "./gradlew runIde", "terminal": false, "background": true },
           { "name": "Publish", "command": "./gradlew publishPlugin", "terminal": false }
         ]
       }
@@ -117,6 +119,9 @@ with your favourite run configurations above the status bar or below the toolbar
   - Run in Background: starting the tab opens neither the Run window nor the terminal; the
     output is still there, the tab shows the run and its result. This is the configuration's
     *Before launch: Activate tool window* option, so it also applies when started from the IDE
+  - Show Output: brings the last run's tab to the front in the Run (or Debug) window, or in the
+    terminal for Shell Script configurations that run there, without taking the focus. Disabled if
+    the tab was closed or the configuration has not run since the IDE started
   - Restart and Stop (while it is running)
   - Settings… (the configuration's editor)
   - Rename…

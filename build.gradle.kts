@@ -58,6 +58,15 @@ intellijPlatform {
             untilBuild = provider { null }
         }
         changeNotes = """
+            <h3>2.7.0</h3>
+            <ul>
+              <li><b>Show Output</b> in the tab menu: brings the last run's tab to the front in the Run window, or in the terminal
+                  for Shell Script configurations that run there. Handy for tabs that run in the background.</li>
+              <li><b><code>"background": true</code></b> in <code>.runners-bar</code> starts a runner in the background.</li>
+              <li><b>Completion in <code>.runners-bar</code></b>: the editor suggests the keys, describes them on hover and warns
+                  about typos and wrong types.</li>
+              <li>Importing a <code>.runners-bar</code> from a subfolder keeps its <code>terminal</code> setting.</li>
+            </ul>
             <h3>2.6.0</h3>
             <ul>
               <li><b>Run in the background</b>: a new switch in the tab menu starts the tab without opening the Run window or the

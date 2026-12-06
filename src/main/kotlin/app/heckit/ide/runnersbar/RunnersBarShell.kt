@@ -33,14 +33,15 @@ object RunnersBarShell {
 
     /**
      * Legt für einen VS-Code-Task eine Konfiguration an oder aktualisiert [existing]. Neue laufen im Terminal, wenn
-     * [inTerminal] (Vorgabe: [VsCodeTasks.Task.needsTerminal]); bei bestehenden bleibt die Einstellung, wie sie ist.
+     * [inTerminal] (Vorgabe: [VsCodeTasks.Task.inTerminal]), und im Hintergrund nach [VsCodeTasks.Task.background] bzw. der
+     * Vorgabe aus den Einstellungen; bei bestehenden bleiben beide Einstellungen, wie sie sind.
      */
     fun createOrUpdate(
         project: Project,
         task: VsCodeTasks.Task,
         name: String,
         existing: RunnerAndConfigurationSettings?,
-        inTerminal: Boolean = task.needsTerminal,
+        inTerminal: Boolean = task.inTerminal,
     ): RunnerAndConfigurationSettings {
         val runManager = RunManager.getInstance(project)
         val type = ShConfigurationType.getInstance()
@@ -52,7 +53,7 @@ object RunnersBarShell {
             scriptWorkingDirectory = task.workingDirectory
             envData = EnvironmentVariablesData.create(task.env, true)
         }
-        if (existing == null) RunnersBarExecution.applyDefault(settings)
+        if (existing == null) RunnersBarExecution.applyDefault(settings, task.background)
         runManager.addConfiguration(settings)
         return settings
     }
