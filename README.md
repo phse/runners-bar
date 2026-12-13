@@ -79,10 +79,12 @@ with your favourite run configurations above the status bar or below the toolbar
 - **Project file `.runners-bar`**: a small JSON file (comments allowed) in the project root, like
   `.editorconfig`. Its runners become shell run configurations in their groups when the project
   opens and whenever the file changes. The file is the source: command, folder (`cwd`, relative to
-  the project), environment, `terminal` and `background` follow it; runners removed from the file
-  are deleted. Without `terminal`, it is detected from the command as for VS Code tasks. Without
-  `background`, the tab keeps its own *Run in Background* setting (new tabs get the default from the
-  settings). The editor completes the keys, describes them on hover and warns about typos and wrong
+  the project), environment, `terminal`, `background`, `confirm` and `description` follow it; runners
+  removed from the file are deleted. Without `terminal`, it is detected from the command as for VS Code
+  tasks. Without `background`, the tab keeps its own *Run in Background* setting (new tabs get the
+  default from the settings). `"confirm": true` asks before every start from the bar, a text asks that
+  text instead (e.g. *Deploy to production?*); without the key the tab keeps its own *Ask Before
+  Running* setting. `description` appears in the tab's tooltip. The editor completes the keys, describes them on hover and warns about typos and wrong
   types (JSON schema). Handy for project templates or an AI agent setting up a project. A `.runners-bar` elsewhere (a subfolder, a copied
   project) is not synced; right-click it | *Import Scripts to Runners Bar...* to pick its runners once. A run icon in the gutter next to each runner saves the file and runs
   it:
@@ -94,7 +96,8 @@ with your favourite run configurations above the status bar or below the toolbar
         "name": "Plugin",
         "runners": [
           { "name": "Sandbox", "command": "./gradlew runIde", "terminal": false, "background": true },
-          { "name": "Publish", "command": "./gradlew publishPlugin", "terminal": false }
+          { "name": "Publish", "command": "./gradlew publishPlugin", "terminal": false,
+            "confirm": "Upload to the Marketplace?", "description": "Builds and uploads the plugin" }
         ]
       }
     ]
@@ -106,19 +109,26 @@ with your favourite run configurations above the status bar or below the toolbar
   the other groups appears next to the mouse: drop it on a group to move it there, with **⌥** /
   **Ctrl** to copy it (a green + shows on the tab). Press **Escape** while dragging to cancel.
 - **Clicking a tab** starts the configuration right away (run, or debug if switched to debug mode).
+  With *Ask Before Running* it asks first, e.g. for deploy tabs.
+- **Runs in other groups**: the group switcher shows a green number when configurations of groups
+  you don't see are running; its tooltip and the group list name the groups (*Backend (2 running)*).
 - **Result of the last run**: after a run ends, a small dot on the tab's run icon shows the result:
   green for exit code 0, red otherwise. The tooltip adds exit code, time and duration (e.g.
   *Last run: failed (exit 1) at 14:32, took 12 s*). Stopping or restarting a run leaves no dot. The
-  dot stays until the next start and is not kept across IDE restarts.
-- **System notification**: when a run of 30 seconds or more ends while the IDE is in the background,
-  a system notification says whether it finished or failed (needs *Settings | Appearance & Behavior |
-  Notifications | Enable system notifications*, on by default).
+  green dot fades after 10 seconds, the red one stays until the next start, also across IDE restarts.
+- **Finished runs**: when a run of 30 seconds or more ends while the IDE is in the background, a
+  system notification says whether it finished or failed (needs *Settings | Appearance & Behavior |
+  Notifications | Enable system notifications*, on by default). The IDE also shows a notification
+  with *Show Output* and *Run Again*. In the settings you can switch it off, change the 30 seconds or
+  report failed runs only.
 - The **arrow** (or a right click) opens the menu:
   - Debug once / run once without the debugger
   - Debug mode (switch the tab to debug permanently)
   - Run in Background: starting the tab opens neither the Run window nor the terminal; the
     output is still there, the tab shows the run and its result. This is the configuration's
     *Before launch: Activate tool window* option, so it also applies when started from the IDE
+  - Ask Before Running: every start from the bar (click, run/debug once, restart, the gutter icon
+    in `.runners-bar`) asks first
   - Show Output: brings the last run's tab to the front in the Run (or Debug) window, or in the
     terminal for Shell Script configurations that run there, without taking the focus. Disabled if
     the tab was closed or the configuration has not run since the IDE started
@@ -145,8 +155,9 @@ with your favourite run configurations above the status bar or below the toolbar
   **defaults for all projects**, the second one the current project's value or *Same as all
   projects*. Below the table, every group of the project has a *Share with the team* checkbox,
   *Default for new tabs* makes tabs the bar creates from now on run in the background (new
-  configuration, Run Anything, `.runners-bar`, imports; existing tabs keep their setting), and
-  *VS Code tasks* switches the import notification on or off.
+  configuration, Run Anything, `.runners-bar`, imports; existing tabs keep their setting),
+  *Finished runs* sets the notification for long runs, and *VS Code tasks* switches the import
+  notification on or off.
   The **Runners Bar** submenu of the bar menu changes the current project only; choosing the default
   value there makes the project follow the default again. New tabs are always appended on the right.
 

@@ -9,6 +9,19 @@ class RunnersBarEntry {
 
     /** Ein Klick startet im Debug-Modus statt normal. */
     var debug: Boolean = false
+
+    /** Vor dem Start nachfragen: null = nein, leer = Standardtext, sonst eigener Text (aus `.runners-bar`). */
+    var confirm: String? = null
+
+    /** Beschreibung im Tooltip des Tabs (aus `.runners-bar`). */
+    var description: String? = null
+
+    /** Übernimmt Debug-Modus, Rückfrage und Beschreibung, z. B. beim Kopieren in eine andere Gruppe. */
+    fun copyOptionsFrom(other: RunnersBarEntry) {
+        debug = other.debug
+        confirm = other.confirm
+        description = other.description
+    }
 }
 
 /** Tabs einer Gruppe; persönlich in [RunnersBarState] oder fürs Team in [RunnersBarSharedState]. */
@@ -40,6 +53,16 @@ class RunnersBarState {
 
     /** Tasks, die im Import-Dialog schon zur Wahl standen; nur neue Tasks lösen wieder eine Meldung aus. */
     var offeredVsCodeTasks: MutableList<String> = mutableListOf()
+
+    /** Ergebnis des letzten Laufs je Konfiguration, damit der rote Punkt einen IDE-Neustart übersteht. */
+    var lastRuns: MutableList<RunnersBarLastRun> = mutableListOf()
+}
+
+class RunnersBarLastRun {
+    var configId: String = ""
+    var exitCode: Int = 0
+    var endedAt: Long = 0
+    var durationMs: Long = 0
 }
 
 class RunnersBarImportedTask {

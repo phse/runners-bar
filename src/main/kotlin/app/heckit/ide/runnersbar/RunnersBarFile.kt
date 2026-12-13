@@ -21,12 +21,13 @@ import kotlin.io.path.readText
 /**
  * `.runners-bar` im Projektordner (JSON, Kommentare erlaubt): Gruppen mit Befehlen, die automatisch als Shell-Konfigurationen
  * in der Leiste landen - z. B. von einem KI-Agenten beim Anlegen eines Projekts geschrieben. Die Datei ist die Quelle:
- * Befehl, Ordner, Umgebung, Terminal und Hintergrund werden bei jeder Änderung nachgezogen, entfernte Runner verschwinden
+ * Befehl, Ordner, Umgebung, Terminal, Hintergrund, Rückfrage und Beschreibung werden bei jeder Änderung nachgezogen, entfernte Runner verschwinden
  * wieder. Das Format beschreibt `schemas/runners-bar.schema.json` (Vervollständigung im Editor, siehe [RunnersBarFileSchema]).
  *
  * ```
  * { "groups": [ { "name": "Plugin", "runners": [
- *     { "name": "Sandbox", "command": "./gradlew runIde", "terminal": false, "background": true, "cwd": ".", "env": { "A": "1" } } ] } ] }
+ *     { "name": "Sandbox", "command": "./gradlew runIde", "terminal": false, "background": true, "cwd": ".", "env": { "A": "1" } },
+ *     { "name": "Deploy", "command": "./deploy.sh", "confirm": "Deploy to production?", "description": "Builds and uploads" } ] } ] }
  * ```
  */
 object RunnersBarFile {
@@ -56,6 +57,7 @@ object RunnersBarFile {
                     folder = groupName, label = name, command = command, workingDirectory = cwd.toString(), env = env,
                     group = groupName, keyPrefix = KEY_PREFIX,
                     terminal = runner.boolean("terminal"), background = runner.boolean("background"),
+                    confirm = runner.confirm(), tooltip = runner.string("description")?.takeIf { it.isNotBlank() },
                 )
             }
         }
@@ -97,6 +99,8 @@ object RunnersBarFile {
                 }
                 service.rename(existing, fullName)
             }
+            // Ohne "confirm" bleibt die Rückfrage des Tabs (Menü); die Beschreibung kommt nur aus der Datei.
+            service.importedSettings(runner.key)?.let { service.applyFileOptions(it, runner.confirm, runner.tooltip) }
         }
         val keys = unique.mapTo(HashSet()) { it.key }
         service.importedKeys(KEY_PREFIX).filter { it !in keys }.forEach { key ->
@@ -144,5 +148,18 @@ class RunnersBarFileStartup : ProjectActivity {
 }
 
 private fun JsonObject.string(name: String): String? = get(name)?.takeIf { it.isJsonPrimitive }?.asString
+
+/** `"confirm"`: true = Standardtext, Text = eigene Frage, false = keine Rückfrage, fehlt = null (Tab behält seine Einstellung). */
+private fun JsonObject.confirm(): FileOption<String?>? {
+    val value = get("confirm")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive ?: return null
+    return when {
+        value.isBoolean -> FileOption(if (value.asBoolean) "" else null)
+        value.isString -> FileOption(value.asString.trim())
+        else -> null
+    }
+}
+
+/** Ein Wert aus `.runners-bar`, der auch null sein darf; die Option selbst ist null, wenn der Schlüssel fehlt. */
+data class FileOption<T>(val value: T)
 
 private fun JsonObject.boolean(name: String): Boolean? = get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean

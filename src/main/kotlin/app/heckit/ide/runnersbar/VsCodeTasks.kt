@@ -56,6 +56,10 @@ object VsCodeTasks {
         val terminal: Boolean? = null,
         /** Im Hintergrund starten, wie in `.runners-bar` festgelegt; null = Vorgabe aus den Einstellungen. */
         val background: Boolean? = null,
+        /** Rückfrage vor dem Start aus `.runners-bar` (siehe [RunnersBarEntry.confirm]); null = Schlüssel fehlt. */
+        val confirm: FileOption<String?>? = null,
+        /** Beschreibung im Tooltip des Tabs, aus `.runners-bar`. */
+        val tooltip: String? = null,
     ) {
         /** Wiedererkennung über erneute Importe hinweg. */
         val key: String get() = "$keyPrefix$folder/$label"

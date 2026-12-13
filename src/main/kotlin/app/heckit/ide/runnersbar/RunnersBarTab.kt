@@ -22,6 +22,8 @@ import com.intellij.ui.components.JBLabel
 import com.intellij.util.text.DateFormatUtil
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import com.intellij.openapi.util.text.StringUtil
+import java.awt.AlphaComposite
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.Graphics
@@ -37,6 +39,7 @@ import java.awt.event.MouseEvent
 import javax.swing.Icon
 import javax.swing.JPanel
 import javax.swing.SwingUtilities
+import javax.swing.Timer
 
 /** Ein Eintrag der Leiste: Klick auf den Namen startet, der Pfeil öffnet das Menü, Ziehen verschiebt. */
 class RunnersBarTab(
@@ -102,16 +105,18 @@ class RunnersBarTab(
             else -> AllIcons.Actions.Execute
         }
         val last = if (running || settings == null) null else tracker.lastRun(entry.configId)?.takeUnless { it.stopped }
+        val dotAlpha = last?.let { resultDotAlpha(it, System.currentTimeMillis()) } ?: 0f
+        updateFadeTimer(last != null && !last.failed && dotAlpha > 0f)
         main.icon = when {
             dragState == DragState.REMOVE -> baseIcon
             running -> ExecutionUtil.getLiveIndicator(baseIcon)
-            last != null -> ResultDotIcon(baseIcon, if (last.failed) FAILED_DOT else SUCCESS_DOT)
+            last != null && dotAlpha > 0f -> ResultDotIcon(baseIcon, if (last.failed) FAILED_DOT else SUCCESS_DOT, dotAlpha)
             else -> baseIcon
         }
         main.text = tabText(name, service.activeGroupName)
         main.foreground = if (settings == null) UIUtil.getContextHelpForeground() else UIUtil.getLabelForeground()
         val background = settings != null && RunnersBarExecution.runsInBackground(settings)
-        main.toolTipText = if (ghost) null else when {
+        val action = when {
             settings == null -> RunnersBarBundle.message("tab.tooltip.missing", name)
             entry.debug -> RunnersBarBundle.message(if (background) "tab.tooltip.debugBackground" else "tab.tooltip.debug", name)
             else -> RunnersBarBundle.message(if (background) "tab.tooltip.runBackground" else "tab.tooltip.run", name)
@@ -120,11 +125,40 @@ class RunnersBarTab(
             last != null -> " · " + lastRunText(last)
             else -> ""
         }
+        main.toolTipText = if (ghost) null else tabTooltip(entry.description, action)
         repaint()
+    }
+
+    /**
+     * Blendet den grünen Punkt nach [SUCCESS_VISIBLE_MS] aus: wartet bis kurz vorher, dann einige Bilder lang, bis er weg ist.
+     * Der rote Punkt bleibt bis zum nächsten Start.
+     */
+    private var fadeTimer: Timer? = null
+
+    private fun updateFadeTimer(fading: Boolean) {
+        if (!fading || ghost) {
+            fadeTimer?.stop()
+            fadeTimer = null
+            return
+        }
+        if (fadeTimer != null) return
+        val last = tracker.lastRun(entry.configId) ?: return
+        val untilFade = (last.endedAt + SUCCESS_VISIBLE_MS - FADE_MS - System.currentTimeMillis()).coerceAtLeast(0)
+        fadeTimer = Timer(FADE_FRAME_MS) { refresh() }.apply {
+            initialDelay = untilFade.toInt()
+            start()
+        }
+    }
+
+    override fun removeNotify() {
+        super.removeNotify()
+        fadeTimer?.stop()
+        fadeTimer = null
     }
 
     private fun run(debug: Boolean) {
         val settings = service.findSettings(entry) ?: return
+        if (!RunnersBarExecution.confirmStart(project, settings, debug && RunnersBarExecution.canDebug(settings), entry.confirm)) return
         RunnersBarExecution.execute(settings, debug)
     }
 
@@ -177,11 +211,25 @@ class RunnersBarTab(
 
             override fun getActionUpdateThread() = ActionUpdateThread.EDT
         })
+        // Schutz für Deploy & Co.: Rückfrage bei jedem Start aus der Leiste. Eigener Text nur per .runners-bar.
+        group.add(object : DumbAwareToggleAction(RunnersBarBundle.message("menu.confirm")) {
+            override fun isSelected(e: AnActionEvent) = entry.confirm != null
+            override fun setSelected(e: AnActionEvent, state: Boolean) = service.setConfirm(entry, state)
+            override fun update(e: AnActionEvent) {
+                super.update(e)
+                e.presentation.isEnabled = service.findSettings(entry) != null
+            }
+
+            override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        })
         // Gerade bei Läufen im Hintergrund: Run-Fenster bzw. Terminal mit dem Reiter dieses Laufs öffnen.
         val output = service.findSettings(entry)?.let { RunnersBarOutput.find(project, it, tracker) }
         group.add(popupAction(RunnersBarBundle.message("menu.showOutput"), AllIcons.Debugger.Console, output != null) { output?.invoke() })
         if (tracker.isRunning(entry.configId)) {
-            group.add(popupAction(RunnersBarBundle.message("menu.restart"), AllIcons.Actions.Restart) { tracker.restart(entry.configId) })
+            group.add(popupAction(RunnersBarBundle.message("menu.restart"), AllIcons.Actions.Restart) {
+                val s = service.findSettings(entry)
+                if (s == null || RunnersBarExecution.confirmStart(project, s, entry.debug, entry.confirm)) tracker.restart(entry.configId)
+            })
             group.add(popupAction(RunnersBarBundle.message("menu.stop"), AllIcons.Actions.Suspend) { tracker.stop(entry.configId) })
         }
         group.add(Separator.getInstance())
@@ -344,6 +392,7 @@ class RunnersBarTab(
         val SUCCESS_DOT = JBColor(0x3FA34D, 0x57A64A)
         val FAILED_DOT = JBColor(0xDB3B4B, 0xE55765)
         val RUNNING_BACKGROUND = JBColor(0xE6F4EA, 0x2B3A2F)
+        const val FADE_FRAME_MS = 40
         val REMOVE_BACKGROUND = JBColor(0xFADBD8, 0x5E2D2D)
     }
 }
@@ -463,8 +512,30 @@ class HoverLabel(icon: Icon? = null, text: String? = null, tooltip: String? = nu
 internal fun tabText(name: String, group: String): String =
     name.removeSuffix(" ($group)").ifBlank { name }
 
-/** Icon mit kleinem farbigem Punkt unten rechts (Ergebnis des letzten Laufs). */
-private class ResultDotIcon(private val base: Icon, private val color: java.awt.Color) : Icon {
+/** So lange bleibt der grüne Punkt nach einem erfolgreichen Lauf, die letzte [FADE_MS] davon verblasst er. */
+internal const val SUCCESS_VISIBLE_MS = 10_000L
+internal const val FADE_MS = 1_000L
+
+/** Deckkraft des Ergebnis-Punkts: Fehler immer 1, Erfolg [SUCCESS_VISIBLE_MS] lang, am Ende verblassend, danach 0. */
+internal fun resultDotAlpha(run: LastRun, now: Long): Float {
+    if (run.failed) return 1f
+    val left = run.endedAt + SUCCESS_VISIBLE_MS - now
+    return when {
+        left <= 0 -> 0f
+        left >= FADE_MS -> 1f
+        else -> left.toFloat() / FADE_MS
+    }
+}
+
+/** Tooltip des Tabs; mit Beschreibung aus `.runners-bar` steht sie in der ersten Zeile. */
+internal fun tabTooltip(description: String?, action: String): String {
+    if (description.isNullOrBlank()) return action
+    return "<html>" + StringUtil.escapeXmlEntities(description).replace("\n", "<br>") + "<br>" +
+        "<span style='color:#808080'>" + StringUtil.escapeXmlEntities(action) + "</span></html>"
+}
+
+/** Icon mit kleinem farbigem Punkt unten rechts (Ergebnis des letzten Laufs), [alpha] beim Verblassen. */
+private class ResultDotIcon(private val base: Icon, private val color: java.awt.Color, private val alpha: Float = 1f) : Icon {
     override fun getIconWidth() = base.iconWidth
     override fun getIconHeight() = base.iconHeight
     override fun paintIcon(c: java.awt.Component?, g: Graphics, x: Int, y: Int) {
@@ -472,6 +543,7 @@ private class ResultDotIcon(private val base: Icon, private val color: java.awt.
         val g2 = g.create() as Graphics2D
         try {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            if (alpha < 1f) g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
             val d = JBUI.scale(5)
             val ring = JBUI.scale(1)
             val dx = x + iconWidth - d

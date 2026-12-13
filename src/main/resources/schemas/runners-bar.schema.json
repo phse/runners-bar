@@ -71,6 +71,17 @@
         "background": {
           "description": "true: starting the tab opens neither the Run window nor the terminal; the output is still there (tab menu: Show Output). Without this key the tab keeps its own setting (tab menu: Run in Background); new tabs get the default from the settings.",
           "type": "boolean"
+        },
+        "confirm": {
+          "description": "Ask before every start from the bar: true asks \"Run 'Name'?\", a text asks that text instead (e.g. \"Deploy to production?\"), false never asks. Without this key the tab keeps its own setting (tab menu: Ask Before Running).",
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "description": {
+          "description": "Shown in the tab's tooltip above the command it runs.",
+          "type": "string"
         }
       },
       "additionalProperties": false

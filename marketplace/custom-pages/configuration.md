@@ -11,7 +11,9 @@ JSON with comments in the project root. Each runner becomes a Shell Script run c
         { "name": "Start", "command": "npm run dev" },
         { "name": "Tests", "command": "npm test", "terminal": false, "background": true },
         { "name": "API", "command": "php artisan serve", "cwd": "backend",
-          "env": { "APP_ENV": "local" } }
+          "env": { "APP_ENV": "local" } },
+        { "name": "Deploy", "command": "./deploy.sh production",
+          "confirm": "Deploy to production?", "description": "Builds and uploads the shop" }
       ]
     }
   ]
@@ -27,6 +29,8 @@ JSON with comments in the project root. Each runner becomes a Shell Script run c
 | `runners[].env` | object of strings | – |
 | `runners[].terminal` | boolean: terminal or Run window | detected from the command (`ssh`, DB clients, `read`, `-it` → terminal) |
 | `runners[].background` | boolean: start without opening the Run window or the terminal | the tab's own setting; new tabs get *Default for new tabs* |
+| `runners[].confirm` | `true` (asks *Run 'Name' now?*), a question of your own, or `false` | the tab's own setting (*Ask Before Running*) |
+| `runners[].description` | string, shown in the tab's tooltip | – |
 
 The editor knows these keys (JSON schema): completion, a description on hover and a warning for unknown keys and wrong types.
 
@@ -67,6 +71,8 @@ Shared groups reload when the file changes, e.g. after `git pull`. To share a gr
 **Groups in *project***: *Share with the team* per group. Shared groups are moved to `.idea/runnersBar.xml`.
 
 **VS Code tasks / DDEV / Project scripts**: offer an import when a project opens. VS Code and DDEV are on by default, project scripts off.
+
+**Finished runs**: when a run of at least *30* seconds ends while the IDE is in the background, a system notification plus a notification in the IDE with *Show Output* and *Run Again*. On by default; set the minimum duration or *Only failed runs*. Stopped runs are never reported.
 
 **Run Anything (All Projects)**: prefix, default `bar`.
 

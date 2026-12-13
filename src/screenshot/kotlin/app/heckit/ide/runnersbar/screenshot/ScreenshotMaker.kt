@@ -110,7 +110,9 @@ object ScreenshotMaker {
                   "runners": [
                     { "name": "Start", "command": "npm run dev", "terminal": false },
                     { "name": "Tests", "command": "npm test", "terminal": false },
-                    { "name": "Lint", "command": "npm run lint", "terminal": false }
+                    { "name": "Lint", "command": "npm run lint", "terminal": false },
+                    { "name": "Deploy", "command": "./deploy.sh", "terminal": false,
+                      "confirm": "Deploy to production?", "description": "Uploads the shop" }
                   ]
                 }
               ]

@@ -95,7 +95,11 @@ object VsCodeTasksImport {
         groupFor: (VsCodeTasks.Task) -> String,
     ) {
         val service = RunnersBarService.getInstance(project)
-        selected.forEach { task -> service.addToGroup(groupFor(task), importOne(project, task, inTerminal(task))) }
+        selected.forEach { task ->
+            val settings = importOne(project, task, inTerminal(task))
+            service.addToGroup(groupFor(task), settings)
+            if (task.confirm != null || task.tooltip != null) service.applyFileOptions(settings, task.confirm, task.tooltip)
+        }
         selected.firstOrNull()?.let { service.selectGroup(groupFor(it)) }
     }
 

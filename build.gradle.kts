@@ -58,6 +58,18 @@ intellijPlatform {
             untilBuild = provider { null }
         }
         changeNotes = """
+            <h3>2.8.0</h3>
+            <ul>
+              <li><b>Ask Before Running</b> in the tab menu: every start from the bar asks first, handy for deploy tabs.
+                  In <code>.runners-bar</code>: <code>"confirm": true</code> or your own question, e.g.
+                  <code>"confirm": "Deploy to production?"</code>.</li>
+              <li><b><code>"description"</code></b> in <code>.runners-bar</code> shows up in the tab's tooltip.</li>
+              <li><b>Runs in other groups</b>: a green number on the group switcher counts running configurations in groups
+                  you don't see; the group list names them.</li>
+              <li><b>Finished runs</b>: the notification for long runs now also appears in the IDE with <i>Show Output</i> and
+                  <i>Run Again</i>. New settings: on/off, minimum duration, failed runs only.</li>
+              <li>The green result dot fades after 10 seconds; the red one stays, now also across IDE restarts.</li>
+            </ul>
             <h3>2.7.0</h3>
             <ul>
               <li><b>Show Output</b> in the tab menu: brings the last run's tab to the front in the Run window, or in the terminal

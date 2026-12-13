@@ -18,6 +18,7 @@ import com.intellij.execution.ui.RunContentManager
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.wm.ToolWindowManager
 
 object RunnersBarExecution {
@@ -28,6 +29,23 @@ object RunnersBarExecution {
             DefaultRunExecutor.getRunExecutorInstance()
         }
         ProgramRunnerUtil.executeConfiguration(settings, executor)
+    }
+
+    /**
+     * Fragt vor dem Start nach, wenn der Tab es verlangt ([confirm] wie [RunnersBarEntry.confirm]: null = nicht fragen, leer =
+     * Standardtext). True = starten.
+     */
+    fun confirmStart(project: Project, settings: RunnerAndConfigurationSettings, debug: Boolean, confirm: String?): Boolean {
+        if (confirm == null) return true
+        val message = confirm.ifBlank { RunnersBarBundle.message(if (debug) "confirm.debug" else "confirm.run", settings.name) }
+        return Messages.showOkCancelDialog(
+            project,
+            message,
+            RunnersBarBundle.message("confirm.title", settings.name),
+            RunnersBarBundle.message(if (debug) "confirm.debug.ok" else "confirm.run.ok"),
+            Messages.getCancelButton(),
+            Messages.getQuestionIcon(),
+        ) == Messages.OK
     }
 
     fun canDebug(settings: RunnerAndConfigurationSettings): Boolean =
@@ -81,12 +99,13 @@ class RunningTracker(
     parent: Disposable,
     private val onChange: () -> Unit,
 ) {
+    private val service get() = RunnersBarService.getInstance(project)
+
     /** Laufende Prozesse je Konfiguration, mit ihrer Umgebung für „Neu starten“. */
     private val running = mutableMapOf<String, MutableMap<ProcessHandler, ExecutionEnvironment>>()
     private val startedAt = mutableMapOf<ProcessHandler, Long>()
     /** Prozesse, deren Ende angefordert wurde (Stop, Neu starten), solange sie noch liefen. */
     private val stopRequested = mutableSetOf<ProcessHandler>()
-    private val lastRuns = mutableMapOf<String, LastRun>()
     /** Executor und Prozess des letzten Starts je Konfiguration, um seinen Reiter im Run- bzw. Debug-Fenster wiederzufinden. */
     private val lastProcesses = mutableMapOf<String, Pair<Executor, ProcessHandler>>()
 
@@ -98,7 +117,7 @@ class RunningTracker(
                 onEdt {
                     running.getOrPut(id) { mutableMapOf() }[handler] = env
                     startedAt[handler] = now
-                    lastRuns.remove(id)
+                    service.setLastRun(id, null)
                     lastProcesses[id] = env.executor to handler
                 }
             }
@@ -127,8 +146,8 @@ class RunningTracker(
                     val stopped = stopRequested.remove(handler) ||
                         (handler !is BaseProcessHandler<*> && exitCode in KILLED_EXIT_CODES)
                     val result = LastRun(exitCode, now, now - start, stopped)
-                    lastRuns[id] = result
-                    RunFinishedNotifier.maybeNotify(settings.name, result)
+                    service.setLastRun(id, result)
+                    RunFinishedNotifier.maybeNotify(project, settings, env.executor, result, this@RunningTracker)
                 }
             }
         })
@@ -141,7 +160,8 @@ class RunningTracker(
         }
     }
 
-    fun lastRun(configId: String): LastRun? = lastRuns[configId]
+    /** Gemerkt im Workspace, übersteht also einen Neustart der IDE (siehe [RunnersBarService.setLastRun]). */
+    fun lastRun(configId: String): LastRun? = service.lastRun(configId)
 
     /**
      * Reiter des letzten Laufs im Run- bzw. Debug-Fenster (auch nach dem Ende), mit seinem Executor; null, wenn die

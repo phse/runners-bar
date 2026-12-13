@@ -68,6 +68,8 @@ class RunnersBarFileLineMarker : LineMarkerProvider {
             Messages.showWarningDialog(project, RunnersBarBundle.message("file.gutter.missing", label), RunnersBarBundle.message("file.gutter.title"))
             return
         }
+        val confirm = RunnersBarService.getInstance(project).confirmationFor(settings)
+        if (!RunnersBarExecution.confirmStart(project, settings, debug = false, confirm)) return
         RunnersBarExecution.execute(settings, debug = false)
     }
 }

@@ -6,6 +6,8 @@ import com.intellij.execution.RunnerAndConfigurationSettings
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.ConfigurationType
 import com.intellij.execution.impl.RunDialog
+import com.intellij.execution.runners.ExecutionUtil
+import com.intellij.ui.RowIcon
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.util.IconLoader
 import com.intellij.ide.IdeEventQueue
@@ -192,6 +194,7 @@ class RunnersBarPanel(private val project: Project, parent: Disposable) : JPanel
         addButton.text = if (entries.isEmpty() && service.groupNames.size <= 1) RunnersBarBundle.message("bar.add.empty") else null
         groupSwitcher.isVisible = groups.size > 1
         groupSwitcher.text = groupDisplayName(service.activeGroupName)
+        updateRunningBadge()
 
         tabs.removeAll()
         entries.forEach { tabs.add(RunnersBarTab(project, it, tracker, this)) }
@@ -201,6 +204,36 @@ class RunnersBarPanel(private val project: Project, parent: Disposable) : JPanel
 
     private fun refreshTabs() {
         tabs.components.filterIsInstance<RunnersBarTab>().forEach { it.refresh() }
+        updateRunningBadge()
+    }
+
+    /**
+     * Laufende Konfigurationen je anderer Gruppe; Konfigurationen, die auch in der aktiven Gruppe liegen, zählen nicht, ihr
+     * Tab zeigt den Lauf schon.
+     */
+    private fun runningInOtherGroups(): Map<String, Int> {
+        val active = service.activeGroupName
+        val visible = service.entries.mapTo(HashSet()) { it.configId }
+        return service.groupNames.filter { it != active }.associateWith { name ->
+            service.groupEntries(name).map { it.configId }.distinct().count { it !in visible && tracker.isRunning(it) }
+        }.filterValues { it > 0 }
+    }
+
+    /** Zahl am Gruppen-Umschalter: so viele Läufe gibt es in Gruppen, die gerade nicht zu sehen sind. */
+    private fun updateRunningBadge() {
+        val running = runningInOtherGroups()
+        val visible = service.entries.mapTo(HashSet()) { it.configId }
+        // Eine Konfiguration in zwei anderen Gruppen zählt einmal.
+        val total = service.groupNames.filter { it != service.activeGroupName }
+            .flatMap { name -> service.groupEntries(name).map { it.configId } }
+            .distinct().count { it !in visible && tracker.isRunning(it) }
+        groupSwitcher.icon = if (total > 0) RowIcon(CountBadgeIcon(total), AllIcons.General.ChevronDown) else AllIcons.General.ChevronDown
+        groupSwitcher.toolTipText = RunnersBarBundle.message("group.switch.tooltip") + if (running.isEmpty()) "" else {
+            " · " + RunnersBarBundle.message(
+                "group.running.tooltip",
+                running.entries.joinToString(", ") { (name, count) -> "${groupDisplayName(name)} ($count)" },
+            )
+        }
     }
 
     // ---- Popups ----
@@ -362,15 +395,20 @@ class RunnersBarPanel(private val project: Project, parent: Disposable) : JPanel
         val active = service.activeGroupName
         val group = DefaultActionGroup()
         val (shared, personal) = service.groupNames.partition { service.isShared(it) }
-        personal.forEach { name ->
-            val icon = if (name == active) AllIcons.Actions.Checked else EmptyIcon.ICON_16
-            group.add(popupAction(groupDisplayName(name), icon) { service.selectGroup(name) })
+        val running = runningInOtherGroups()
+        fun groupItem(name: String) {
+            val icon = when {
+                name == active -> AllIcons.Actions.Checked
+                name in running -> ExecutionUtil.getLiveIndicator(EmptyIcon.ICON_16)
+                else -> EmptyIcon.ICON_16
+            }
+            val text = running[name]?.let { RunnersBarBundle.message("group.running.item", groupDisplayName(name), it) }
+                ?: groupDisplayName(name)
+            group.add(popupAction(text, icon) { service.selectGroup(name) })
         }
+        personal.forEach(::groupItem)
         if (shared.isNotEmpty()) group.add(Separator.create(RunnersBarBundle.message("group.shared.section")))
-        shared.forEach { name ->
-            val icon = if (name == active) AllIcons.Actions.Checked else EmptyIcon.ICON_16
-            group.add(popupAction(groupDisplayName(name), icon) { service.selectGroup(name) })
-        }
+        shared.forEach(::groupItem)
         group.add(Separator.getInstance())
         group.add(popupAction(RunnersBarBundle.message("group.new"), AllIcons.Actions.NewFolder) { newGroup() })
         group.add(shareAction(active))
@@ -880,4 +918,39 @@ fun JBPopup.showAtBar(anchor: JComponent, settings: RunnersBarLayout) {
     val x = if (settings.controlsAlignment == ControlsAlignment.RIGHT) anchor.width - size.width else 0
     val y = if (settings.position == BarPosition.TOP) anchor.height else -size.height
     show(RelativePoint(anchor, Point(x, y)))
+}
+
+/** Grüne Pille mit Zahl, z. B. „2“ laufende Konfigurationen in anderen Gruppen. */
+internal class CountBadgeIcon(private val count: Int) : Icon {
+    private val text = if (count > 9) "9+" else count.toString()
+    private val font get() = JBUI.Fonts.miniFont().asBold()
+
+    override fun getIconHeight() = JBUI.scale(14)
+
+    override fun getIconWidth(): Int {
+        val width = font.getStringBounds(text, java.awt.font.FontRenderContext(null, true, true)).width.toInt()
+        return maxOf(iconHeight, width + JBUI.scale(8))
+    }
+
+    override fun paintIcon(c: java.awt.Component?, g: Graphics, x: Int, y: Int) {
+        val g2 = g.create() as java.awt.Graphics2D
+        try {
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g2.color = BADGE_BACKGROUND
+            g2.fillRoundRect(x, y, iconWidth, iconHeight, iconHeight, iconHeight)
+            g2.font = font
+            g2.color = Color.WHITE
+            val metrics = g2.fontMetrics
+            val tx = x + (iconWidth - metrics.stringWidth(text)) / 2
+            val ty = y + (iconHeight - metrics.height) / 2 + metrics.ascent
+            g2.drawString(text, tx, ty)
+        } finally {
+            g2.dispose()
+        }
+    }
+
+    private companion object {
+        val BADGE_BACKGROUND = JBColor(0x3FA34D, 0x499C54)
+    }
 }

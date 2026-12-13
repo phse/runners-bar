@@ -8,7 +8,12 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
+import com.intellij.ui.components.JBCheckBox
+import com.intellij.ui.dsl.builder.Cell
 import com.intellij.ui.dsl.builder.Panel
+import com.intellij.ui.dsl.builder.RightGap
+import com.intellij.ui.dsl.builder.bindIntText
+import com.intellij.ui.dsl.builder.selected
 import com.intellij.ui.dsl.builder.bindItem
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
@@ -54,8 +59,18 @@ class RunnersBarSettingsState {
     /** Neue Tabs starten im Hintergrund, ohne Run-Fenster bzw. Terminal zu öffnen (siehe [RunnersBarExecution.runsInBackground]). */
     var runInBackground: Boolean = false
 
+    /** Meldung, wenn ein langer Lauf aus der Leiste endet, während die IDE im Hintergrund ist (siehe [RunFinishedNotifier]). */
+    var notifyFinished: Boolean = true
+
+    /** Nur Läufe ab dieser Dauer melden. */
+    var notifyMinSeconds: Int = DEFAULT_NOTIFY_SECONDS
+
+    /** Nur fehlgeschlagene Läufe melden. */
+    var notifyOnlyFailures: Boolean = false
+
     companion object {
         const val DEFAULT_RUN_ANYTHING_PREFIX = "bar"
+        const val DEFAULT_NOTIFY_SECONDS = 30
     }
 }
 
@@ -154,6 +169,24 @@ class RunnersBarSettings : PersistentStateComponent<RunnersBarSettingsState> {
             state.runInBackground = value
         }
 
+    var notifyFinished: Boolean
+        get() = state.notifyFinished
+        set(value) {
+            state.notifyFinished = value
+        }
+
+    var notifyMinSeconds: Int
+        get() = state.notifyMinSeconds.coerceAtLeast(0)
+        set(value) {
+            state.notifyMinSeconds = value.coerceAtLeast(0)
+        }
+
+    var notifyOnlyFailures: Boolean
+        get() = state.notifyOnlyFailures
+        set(value) {
+            state.notifyOnlyFailures = value
+        }
+
     companion object {
         fun getInstance(): RunnersBarSettings =
             ApplicationManager.getApplication().getService(RunnersBarSettings::class.java)
@@ -211,6 +244,27 @@ class RunnersBarConfigurable(private val project: Project) : BoundConfigurable(R
                     checkBox(RunnersBarBundle.message("settings.newTabs.background"))
                         .bindSelected(settings::runInBackground)
                         .comment(RunnersBarBundle.message("settings.newTabs.background.comment"))
+                }
+            }
+            group(RunnersBarBundle.message("settings.notify")) {
+                lateinit var enabled: Cell<JBCheckBox>
+                row {
+                    enabled = checkBox(RunnersBarBundle.message("settings.notify.enabled"))
+                        .bindSelected(settings::notifyFinished)
+                }
+                indent {
+                    row(RunnersBarBundle.message("settings.notify.minSeconds")) {
+                        intTextField(0..86_400)
+                            .columns(5)
+                            .bindIntText(settings::notifyMinSeconds)
+                            .gap(RightGap.SMALL)
+                        label(RunnersBarBundle.message("settings.notify.seconds"))
+                    }.enabledIf(enabled.selected)
+                    row {
+                        checkBox(RunnersBarBundle.message("settings.notify.onlyFailures"))
+                            .bindSelected(settings::notifyOnlyFailures)
+                    }.enabledIf(enabled.selected)
+                    row { comment(RunnersBarBundle.message("settings.notify.comment")) }
                 }
             }
             if (RunnersBarShell.isAvailable) {

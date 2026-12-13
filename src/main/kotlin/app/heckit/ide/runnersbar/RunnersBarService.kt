@@ -318,7 +318,7 @@ class RunnersBarService(private val project: Project) : PersistentStateComponent
         to.entries.add(RunnersBarEntry().apply {
             configId = entry.configId
             name = entry.name
-            debug = entry.debug
+            copyOptionsFrom(entry)
         })
         if (isShared(target)) findSettings(entry)?.let(::storeForTeam)
         if (!copy) activeGroup().entries.remove(entry)
@@ -432,6 +432,56 @@ class RunnersBarService(private val project: Project) : PersistentStateComponent
         fireUpdated(entry)
     }
 
+    /** Rückfrage vor dem Start an- oder ausschalten; an = Standardtext. */
+    fun setConfirm(entry: RunnersBarEntry, confirm: Boolean) {
+        if ((entry.confirm != null) == confirm) return
+        entry.confirm = if (confirm) "" else null
+        fireUpdated(entry)
+    }
+
+    /** Einträge von [settings] in allen Gruppen. */
+    fun entriesOf(settings: RunnerAndConfigurationSettings): List<RunnersBarEntry> =
+        groups.flatMap { group -> group.entries.filter { it.configId == settings.uniqueID } }
+
+    /** Einträge der Gruppe [name]. */
+    fun groupEntries(name: String): List<RunnersBarEntry> = groups.firstOrNull { it.name == name }?.entries.orEmpty()
+
+    /**
+     * Übernimmt Rückfrage und Beschreibung aus `.runners-bar` in alle Tabs von [settings]. [confirm] null = Schlüssel fehlt,
+     * die Tabs behalten ihre Einstellung.
+     */
+    fun applyFileOptions(settings: RunnerAndConfigurationSettings, confirm: FileOption<String?>?, description: String?) {
+        for (entry in entriesOf(settings)) {
+            val newConfirm = if (confirm != null) confirm.value else entry.confirm
+            if (entry.confirm == newConfirm && entry.description == description) continue
+            entry.confirm = newConfirm
+            entry.description = description
+            fireUpdated(entry)
+        }
+    }
+
+    /** Rückfrage für Starts außerhalb eines Tabs (Gutter, Meldung): die erste, die ein Tab von [settings] verlangt. */
+    fun confirmationFor(settings: RunnerAndConfigurationSettings): String? =
+        entriesOf(settings).firstNotNullOfOrNull { it.confirm }
+
+    // ---- Ergebnis des letzten Laufs ----
+
+    fun lastRun(configId: String): LastRun? = state.lastRuns.firstOrNull { it.configId == configId }
+        ?.let { LastRun(it.exitCode, it.endedAt, it.durationMs, stopped = false) }
+
+    /** Abgebrochene Läufe ([LastRun.stopped]) und null löschen den Eintrag, es bleibt kein Punkt. */
+    fun setLastRun(configId: String, run: LastRun?) {
+        state.lastRuns.removeIf { it.configId == configId }
+        if (run == null || run.stopped) return
+        state.lastRuns.add(RunnersBarLastRun().also {
+            it.configId = configId
+            it.exitCode = run.exitCode
+            it.endedAt = run.endedAt
+            it.durationMs = run.durationMs
+        })
+        while (state.lastRuns.size > MAX_LAST_RUNS) state.lastRuns.removeAt(0)
+    }
+
     /**
      * Kopiert [settings], öffnet den Editor der Kopie und reiht sie nach „OK“ direkt hinter [original] ein (mit dessen Debug-Modus
      * und Start im Hintergrund).
@@ -446,7 +496,7 @@ class RunnersBarService(private val project: Project) : PersistentStateComponent
         add(copy)
         val index = activeGroup().entries.indexOf(original)
         val entry = activeGroup().entries.firstOrNull { it.configId == copy.uniqueID } ?: return
-        entry.debug = original.debug
+        entry.copyOptionsFrom(original)
         if (index >= 0) moveTo(entry, index + 1)
         fireChanged()
     }
@@ -494,6 +544,7 @@ class RunnersBarService(private val project: Project) : PersistentStateComponent
 
     companion object {
         private const val MAX_UNSAVED_RUNS = 10
+        private const val MAX_LAST_RUNS = 200
 
         fun getInstance(project: Project): RunnersBarService = project.getService(RunnersBarService::class.java)
     }
